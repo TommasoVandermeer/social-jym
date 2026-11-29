@@ -385,7 +385,10 @@ class LaserNav(BaseEnv):
             outcome["success"] = success
             outcome["collision_with_human"] = (collision_with_human) & (~success)
             outcome["collision_with_obstacle"] = (collision_with_obstacle) & (~success)
-            outcome["timeout"] = jnp.all(jnp.array([outcome["timeout"], ~failure, jnp.logical_not(outcome["success"])]))
+            # The timeout is recomputed from the time: the outcome of the reward excludes it when the reward predicts the goal
+            # (with the action), which the actual position above may not confirm
+            timeout, _ = self.reward_function.timeout(info["time"])
+            outcome["timeout"] = jnp.all(jnp.array([timeout, ~failure, jnp.logical_not(outcome["success"])]))
             outcome["nothing"] = jnp.logical_not(jnp.any(jnp.array([outcome["success"], failure, outcome["timeout"]])))
             return outcome
         outcome = lax.cond(test, lambda x: _test_outcome(x), lambda x: x[2], (new_state, info, outcome))
